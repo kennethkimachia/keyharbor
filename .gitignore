@@ -1,0 +1,31 @@
+# Secrets and anything that could come from a real vault.
+.env
+.env.*
+*.env
+.dev.vars
+.dev.vars.*
+*.age
+*.key
+*.pem
+*.p12
+*.pfx
+id_*
+keyharbor.json
+pins.json
+allowed_signers
+/vault/
+/keyharbor-vault/
+vault.git/
+
+# Build output
+/keyharbor
+/keyharbor.exe
+/dist/
+*.test
+*.out
+coverage.*
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
