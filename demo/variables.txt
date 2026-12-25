@@ -1,0 +1,5 @@
+# Fake values for the demo. None of these are real.
+NEXT_PUBLIC_SITE_URL=https://demo-shop.example
+PAYSTACK_SECRET_KEY=FAKE_paystack_key_123
+CLERK_SECRET_KEY="FAKE_clerk_secret_456"
+DATABASE_URL='postgres://demo:FAKE_password@db.example:5432/shop?sslmode=require'
