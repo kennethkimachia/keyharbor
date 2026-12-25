@@ -103,7 +103,7 @@ func Restore(ctx context.Context, home local.Home, s Setup, recoveryKey secret.V
 		return nil, err
 	}
 	token := secret.New(e.Token)
-	if normalizeCode(code) != normalizeCode(checkCode(e.VaultID, token)) {
+	if !SameCheckCode(code, checkCode(e.VaultID, token)) {
 		return nil, ErrForged
 	}
 	d.creds.vaultID, d.creds.token = e.VaultID, token

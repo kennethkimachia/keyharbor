@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -65,6 +66,10 @@ func TestCommitPushFetchRead(t *testing.T) {
 	a, b := newClone(t, remote), newClone(t, remote)
 	if _, err := b.Fetch(ctx); !errors.Is(err, ErrNoVault) {
 		t.Fatalf("fetch from an empty remote: %v", err)
+	}
+
+	if info, err := os.Stat(a.dir); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o700) {
+		t.Errorf("the clone's directory is not private: %v, %v", info.Mode(), err)
 	}
 
 	files := map[string][]byte{"one": []byte("1\n"), "dir/two": {0, 1, '\n', 2}, "dir/empty": {}}

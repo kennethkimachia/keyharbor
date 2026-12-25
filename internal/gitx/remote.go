@@ -132,3 +132,19 @@ func probe(ctx context.Context, address, protocol string) Visibility {
 	}
 	return Unknown
 }
+
+// IsIgnored reports whether the Git repository at root ignores path. Files that
+// are already tracked count as not ignored.
+func IsIgnored(ctx context.Context, root, path string) (bool, error) {
+	_, err := run(ctx, nil, "-C", root, "check-ignore", "--quiet", "--", path)
+	if gitErr, ok := errors.AsType[*Error](err); ok && gitErr.Code == 1 {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// Version returns the version of the installed git.
+func Version(ctx context.Context) (string, error) {
+	out, err := run(ctx, nil, "version")
+	return strings.TrimPrefix(strings.TrimSpace(string(out)), "git version "), err
+}

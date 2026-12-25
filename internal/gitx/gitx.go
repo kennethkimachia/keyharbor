@@ -65,6 +65,11 @@ func Init(ctx context.Context, dir, remote string) (*Repo, error) {
 	if err := CheckRemote(remote); err != nil {
 		return nil, err
 	}
+	// Git would create the directory with the user's umask, which is often open
+	// to others, so create it first.
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return nil, err
+	}
 	// An empty template keeps the user's template hooks out of the clone.
 	if _, err := run(ctx, nil, "init", "--quiet", "--bare", "--template=", "--initial-branch=main", "--", dir); err != nil {
 		return nil, err

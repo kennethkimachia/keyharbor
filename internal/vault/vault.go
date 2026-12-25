@@ -71,6 +71,9 @@ func (v *Vault) Self() trust.Key {
 	return v.state.Trusted[i]
 }
 
+// Remote returns the address of the vault repository.
+func (v *Vault) Remote() string { return v.state.Remote }
+
 // CheckCode returns the code that belongs on the recovery sheet.
 func (v *Vault) CheckCode() string { return checkCode(v.creds.vaultID, v.creds.token) }
 
@@ -280,4 +283,40 @@ func signing(path string) (signer, key string, err error) {
 		}
 	}
 	return signer, key, nil
+}
+
+// Status says how the local copy compares with the remote.
+type Status int
+
+// What CompareRemote can find.
+const (
+	UpToDate Status = iota
+	Behind
+)
+
+// CompareRemote checks the remote's history against the last accepted commit
+// without accepting anything. It needs no passphrase.
+func CompareRemote(ctx context.Context, home local.Home) (Status, error) {
+	state, err := home.LoadState()
+	if err != nil {
+		return 0, err
+	}
+	repo, err := gitx.Open(home.Repo())
+	if err != nil {
+		return 0, err
+	}
+	if !repo.Has(ctx, state.Commit) {
+		return 0, ErrDamagedClone
+	}
+	if err := repo.Check(ctx); err != nil {
+		return 0, err
+	}
+	incoming, err := repo.Fetch(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if incoming == state.Commit {
+		return UpToDate, nil
+	}
+	return Behind, (&Vault{home: home, state: state}).checkHistory(ctx, repo, incoming)
 }

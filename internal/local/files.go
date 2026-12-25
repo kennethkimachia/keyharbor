@@ -54,6 +54,29 @@ func WriteFile(path string, data []byte) (err error) {
 	return nil
 }
 
+// CreateFile writes a new private file and fails if the path exists. It uses no
+// temporary file, so an interruption cannot leave a copy under another name,
+// which matters when only the final name is ignored by Git.
+func CreateFile(path string, data []byte) (err error) {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, privateFile)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = f.Close()
+			_ = os.Remove(path)
+		}
+	}()
+	if _, err = f.Write(data); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	return f.Close()
+}
+
 // syncDir makes a rename survive a power cut. Not every system supports it, so
 // failure is not an error.
 func syncDir(dir string) {

@@ -229,3 +229,6 @@ func unlock(ciphertext []byte, passphrase secret.Value) (credentials, error) {
 	}
 	return credentials{e.VaultID, secret.New(e.Token), key}, nil
 }
+
+// SameCheckCode compares two check codes, ignoring case, spaces and dashes.
+func SameCheckCode(a, b string) bool { return normalizeCode(a) == normalizeCode(b) }
