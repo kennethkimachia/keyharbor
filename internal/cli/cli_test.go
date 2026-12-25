@@ -461,6 +461,7 @@ func TestSecretsNeverLeak(t *testing.T) {
 	with := func(args ...string) []string { return append(args, target...) }
 	file := envFixture(t, "PAYSTACK_KEY="+fakeKey+"\nREF=${FAKE_clerk_secret_456}#x\nPAYSTACK_KEY="+fakeKey+"\n")
 	broken := envFixture(t, "A=1\n"+fakeKey+"\n")
+	noEquals := envFixture(t, "KEY "+fakeKey+"\n")
 	unclosed := envFixture(t, "A=\""+fakeKey+"\n")
 	exported := filepath.Join(t.TempDir(), "exported")
 
@@ -495,6 +496,7 @@ func TestSecretsNeverLeak(t *testing.T) {
 		{"", nil, with("set", "KEY", "--dashboard-url", "https://u:"+fakeKey+"@example.com")},
 		{"", nil, []string{"set", "KEY", "-p", "demo", "-e", fakeKey}},
 		{"", nil, with("import", broken)},
+		{"", nil, with("import", noEquals)},
 		{"", nil, with("import", unclosed)},
 		{fakeKey, nil, with("import", "-")},
 		{fakeKey + "\x00", nil, with("set", "KEY", "--stdin")},

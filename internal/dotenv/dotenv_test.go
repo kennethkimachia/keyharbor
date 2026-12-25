@@ -88,6 +88,7 @@ func TestParseErrorsGiveTheLineAndNoContent(t *testing.T) {
 		line  int
 	}{
 		{"no equals", "A=1\n" + fake, 2},
+		{"space instead of equals", "A " + fake, 1},
 		{"bad name", "A=1\n\n1" + fake + "=x", 3},
 		{"name with a dash", fake + "-x=1", 1},
 		{"unclosed double quote", "A=1\nB=\"" + fake + "\nC=2\n", 2},
