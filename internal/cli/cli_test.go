@@ -404,6 +404,46 @@ func TestSecondDevice(t *testing.T) {
 	wantContains(t, laptop.run(unlock(), "doctor").out, "<- this device", "desktop", "recovery key")
 }
 
+func TestSigningFromTheCommandLine(t *testing.T) {
+	t.Parallel()
+	key := filepath.Join(t.TempDir(), "key")
+	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key).CombinedOutput(); err != nil {
+		t.Skipf("ssh-keygen is not available: %v %s", err, out)
+	}
+	m := ready(t)
+	if r := m.try("", unlock(), "sync", "--trust-signer", key+".pub"); r.code != 1 || !strings.Contains(r.err, "--signing-key") {
+		t.Errorf("trusting a signer with signing off gave %d: %s", r.code, r.err)
+	}
+	m.run(unlock(), "sync", "--signing-key", key)
+	m.set("A", fakeKey, "demo", "preview")
+	out, err := exec.Command("git", "--git-dir="+m.remote, "cat-file", "commit", "main").Output()
+	if err != nil || !strings.Contains(string(out), "BEGIN SSH SIGNATURE") {
+		t.Errorf("the commit is not signed: %v", err)
+	}
+	wantContains(t, m.run(unlock(), "doctor").out, "Commits must be signed by one of 1 trusted key")
+}
+
+func TestExportThroughASymlinkedFolder(t *testing.T) {
+	t.Parallel()
+	m := ready(t)
+	m.set("A", fakeKey, "demo", "preview")
+	repo, link := t.TempDir(), filepath.Join(t.TempDir(), "link")
+	if out, err := exec.Command("git", "init", "--quiet", repo).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if err := os.Symlink(repo, link); err != nil {
+		t.Skip("symlinks are not available")
+	}
+	args := []string{"export", "-p", "demo", "-e", "preview", "-o", filepath.Join(link, "secrets.txt")}
+	if r := m.try("", nil, args...); r.code != 1 || !strings.Contains(r.err, ".gitignore") {
+		t.Errorf("a tracked path behind a symlink gave %d: %s", r.code, r.err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".gitignore"), []byte("secrets.txt\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.run(unlock(answer{"Write the file?", "export"}), args...)
+}
+
 func TestDoctorFindsProblems(t *testing.T) {
 	t.Parallel()
 	m := ready(t)
