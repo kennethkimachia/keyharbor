@@ -11,7 +11,7 @@
 *.pfx
 id_*
 keyharbor.json
-pins.json
+state.json
 allowed_signers
 /vault/
 /keyharbor-vault/
