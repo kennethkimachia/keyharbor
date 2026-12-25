@@ -42,6 +42,8 @@ func (u *user) options() options {
 	return options{dir: u.home, env: []string{
 		"HOME=" + u.home, "PATH=" + os.Getenv("PATH"), "TERM=xterm",
 		"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0",
+		// By default the race detector makes every process wait a second to exit.
+		"GORACE=atexit_sleep_ms=20",
 	}}
 }
 
