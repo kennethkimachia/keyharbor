@@ -24,5 +24,10 @@ func (h Home) Lock() (release func(), err error) {
 		_ = f.Close()
 		return nil, ErrLocked
 	}
-	return func() { _ = f.Close() }, nil
+	return func() {
+		// Closing is not enough: a process that is just being started briefly
+		// holds a copy of the open file, and that copy would keep the lock.
+		_ = unlockFile(f)
+		_ = f.Close()
+	}, nil
 }
