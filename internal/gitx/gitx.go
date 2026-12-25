@@ -277,7 +277,7 @@ func (r *Repo) Push(ctx context.Context, commit string) error {
 		}
 		return fmt.Errorf("the remote refused the change, and nothing was saved: %w", err)
 	}
-	return fmt.Errorf("%w. Run 'keyharbor sync' to find out: %w", ErrUnconfirmed, err)
+	return fmt.Errorf("%w: %w", ErrUnconfirmed, err)
 }
 
 // Accept makes commit the current one.

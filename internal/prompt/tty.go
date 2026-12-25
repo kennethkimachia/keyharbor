@@ -3,14 +3,12 @@ package prompt
 import (
 	"io"
 	"os"
-	"os/signal"
-	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/term"
 
+	"github.com/kennethkimachia/keyharbor/internal/interrupt"
 	"github.com/kennethkimachia/keyharbor/internal/secret"
 )
 
@@ -18,8 +16,6 @@ const (
 	// These switch to a second screen that has no scrollback, and back.
 	enterScreen = "\x1b[?1049h\x1b[2J\x1b[H"
 	leaveScreen = "\x1b[2J\x1b[H\x1b[?1049l"
-
-	exitInterrupted = 130
 )
 
 // TTY is the user's real terminal.
@@ -39,7 +35,7 @@ func (TTY) Hidden(label string) (secret.Value, error) {
 		return secret.Value{}, ErrNoTerminal
 	}
 	// Without this, Ctrl-C would leave the terminal hiding everything typed.
-	defer onInterrupt(func() {
+	defer interrupt.Do(func() {
 		_ = term.Restore(fd, before)
 		_, _ = io.WriteString(out, "\n")
 	})()
@@ -99,7 +95,7 @@ func (TTY) Private(text secret.Value, then func() error) error {
 	defer closeAll(in, out)
 
 	leave := func() { _, _ = io.WriteString(out, leaveScreen) }
-	defer onInterrupt(leave)()
+	defer interrupt.Do(leave)()
 	defer leave()
 	_, _ = io.WriteString(out, enterScreen+text.Reveal())
 	return then()
@@ -121,42 +117,5 @@ func closeAll(in, out *os.File) {
 	_ = in.Close()
 	if out != in {
 		_ = out.Close()
-	}
-}
-
-// interrupts holds the cleanup work for every open prompt. Prompts nest: the
-// recovery key screen contains hidden prompts, and Ctrl-C must undo both.
-var interrupts struct {
-	sync.Mutex
-	cleanups []func()
-}
-
-// onInterrupt runs cleanup and exits if the user presses Ctrl-C. Call the
-// returned function to stop watching. Calls must be undone in reverse order.
-func onInterrupt(cleanup func()) (stop func()) {
-	interrupts.Lock()
-	interrupts.cleanups = append(interrupts.cleanups, cleanup)
-	interrupts.Unlock()
-
-	signals := make(chan os.Signal, 1)
-	done := make(chan struct{})
-	signal.Notify(signals, interruptSignals...)
-	go func() {
-		select {
-		case <-signals:
-			interrupts.Lock() // Held until exit, so cleanup runs once.
-			for _, undo := range slices.Backward(interrupts.cleanups) {
-				undo()
-			}
-			os.Exit(exitInterrupted)
-		case <-done:
-		}
-	}()
-	return func() {
-		interrupts.Lock()
-		interrupts.cleanups = interrupts.cleanups[:len(interrupts.cleanups)-1]
-		interrupts.Unlock()
-		signal.Stop(signals)
-		close(done)
 	}
 }

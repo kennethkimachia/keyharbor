@@ -300,13 +300,16 @@ func TestHiddenPromptEdgeCases(t *testing.T) {
 func TestInterruptRestoresTheTerminal(t *testing.T) {
 	u := newUser(t, newRemote(t))
 	p := u.start("init", "--remote", u.remote, "--device-name", "laptop")
-	p.expect("New passphrase: ")
+	p.answer("New passphrase: ", pass)
+	p.answer("Repeat it: ", pass)
+	p.answer("Press Enter", "")
+	p.expect("Enter the recovery key")
 	keep, err := os.OpenFile(terminalPath(t, p), os.O_RDWR|unix.O_NOCTTY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.echoes() {
-		t.Error("the passphrase would be shown")
+		t.Error("the recovery key would be shown")
 	}
 	p.send("\x03")
 	if err := p.cmd.Wait(); err == nil {
@@ -317,8 +320,8 @@ func TestInterruptRestoresTheTerminal(t *testing.T) {
 	}
 	_ = keep.Close()
 	<-p.done
-	if _, err := os.Stat(filepath.Join(u.home, ".config", "keyharbor")); err == nil {
-		t.Error("an interrupted init left a vault behind")
+	if left, err := os.ReadDir(filepath.Join(u.home, ".config")); err != nil || len(left) != 0 {
+		t.Errorf("an interrupted init left files behind: %v, %v", left, err)
 	}
 }
 

@@ -228,7 +228,9 @@ func (v *Vault) Save(ctx context.Context, p *model.Project) error {
 	if err != nil {
 		return err
 	}
-	if err := repo.Push(ctx, after.commit); err != nil {
+	if err := repo.Push(ctx, after.commit); errors.Is(err, gitx.ErrUnconfirmed) {
+		return fmt.Errorf("%w. Run 'keyharbor sync' to find out", err)
+	} else if err != nil {
 		return err
 	}
 	return v.accept(ctx, repo, after)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/kennethkimachia/keyharbor/internal/crypt"
 	"github.com/kennethkimachia/keyharbor/internal/gitx"
+	"github.com/kennethkimachia/keyharbor/internal/interrupt"
 	"github.com/kennethkimachia/keyharbor/internal/local"
 	"github.com/kennethkimachia/keyharbor/internal/model"
 	"github.com/kennethkimachia/keyharbor/internal/secret"
@@ -54,7 +55,7 @@ func Create(ctx context.Context, home local.Home, s Setup, confirm func(Recovery
 	if err != nil {
 		return nil, err
 	}
-	defer d.staged.Discard()
+	defer d.close()
 
 	recovery, err := crypt.GenerateIdentity()
 	if err != nil {
@@ -85,7 +86,7 @@ func Restore(ctx context.Context, home local.Home, s Setup, recoveryKey secret.V
 	if err != nil {
 		return nil, err
 	}
-	defer d.staged.Discard()
+	defer d.close()
 
 	commit, err := d.repo.Fetch(ctx)
 	if err != nil {
@@ -143,6 +144,13 @@ type device struct {
 	creds  credentials
 	now    time.Time
 	signer string
+	undo   func()
+}
+
+// close removes the staging directory, if it was not moved into place.
+func (d *device) close() {
+	d.undo()
+	d.staged.Discard()
 }
 
 func newDevice(ctx context.Context, home local.Home, s Setup) (_ *device, err error) {
@@ -161,8 +169,9 @@ func newDevice(ctx context.Context, home local.Home, s Setup) (_ *device, err er
 	if d.staged, err = home.Stage(); err != nil {
 		return nil, err
 	}
+	d.undo = interrupt.Do(d.staged.Discard)
 	if d.repo, err = gitx.Init(ctx, d.staged.Repo(), s.Remote); err != nil {
-		d.staged.Discard()
+		d.close()
 		return nil, err
 	}
 	return d, nil
@@ -199,7 +208,9 @@ func (d *device) finish(ctx context.Context, home local.Home, before *Snapshot, 
 	if err := d.repo.Accept(ctx, after.commit); err != nil {
 		return nil, err
 	}
-	if err := d.repo.Push(ctx, after.commit); err != nil {
+	if err := d.repo.Push(ctx, after.commit); errors.Is(err, gitx.ErrUnconfirmed) {
+		return nil, fmt.Errorf("%w, and this device was not set up. Run the same command again. If a new vault then says the remote is not empty, use 'keyharbor restore' with your recovery sheet: %w", gitx.ErrUnconfirmed, err)
+	} else if err != nil {
 		return nil, err
 	}
 	if err := home.Commit(d.staged); err != nil {
